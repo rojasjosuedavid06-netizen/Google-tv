@@ -6,60 +6,68 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
+        with: {distribution: temurin, java-version: 17}
       - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.7'
-      - name: Crear proyecto
-        run: |
-          mkdir -p app/src/main/java/com/milaunchertv
-          cat > settings.gradle <<'EOF'
-          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
-          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
-          rootProject.name = 'MiLauncherTV'
-          include ':app'
-          EOF
-          cat > build.gradle <<'EOF'
-          plugins { id 'com.android.application' version '8.5.2' apply false }
-          EOF
-          cat > app/build.gradle <<'EOF'
-          plugins { id 'com.android.application' }
-          android {
-              namespace 'com.milaunchertv'
-              compileSdk 34
-              defaultConfig {
-                  applicationId 'com.milaunchertv'
-                  minSdk 26
-                  targetSdk 34
-                  versionCode 1
-                  versionName '1.0'
-              }
-          }
-          EOF
+        with: {gradle-version: '8.7'}
+      - run: |
+          mkdir -p app/src/main/java/com/tv
+          echo "pluginManagement{repositories{google();mavenCentral();gradlePluginPortal()}} dependencyResolutionManagement{repositories{google();mavenCentral()}} include ':app'" > settings.gradle
+          echo "plugins{id 'com.android.application' version '8.5.2' apply false}" > build.gradle
+          echo "plugins{id 'com.android.application'} android{namespace 'com.tv';compileSdk 34;defaultConfig{applicationId 'com.tv';minSdk 26;targetSdk 34;versionCode 1;versionName '1'}}" > app/build.gradle
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-              <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>
-              <uses-feature android:name="android.software.leanback" android:required="false"/>
-              <application android:label="Mi Launcher TV" android:theme="@android:style/Theme.Material.NoActionBar">
-                  <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:stateNotNeeded="true">
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN"/>
-                          <category android:name="android.intent.category.HOME"/>
-                          <category android:name="android.intent.category.DEFAULT"/>
-                          <category android:name="android.intent.category.LAUNCHER"/>
-                          <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
-                      </intent-filter>
-                  </activity>
-              </application>
-          </manifest>
+          <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>
+          <application android:label="Mi Launcher TV" android:theme="@android:style/Theme.Material.NoActionBar">
+          <activity android:name=".Main" android:exported="true" android:launchMode="singleTask">
+          <intent-filter><action android:name="android.intent.action.MAIN"/>
+          <category android:name="android.intent.category.HOME"/>
+          <category android:name="android.intent.category.DEFAULT"/>
+          <category android:name="android.intent.category.LAUNCHER"/>
+          <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
+          </intent-filter></activity></application></manifest>
           EOF
-          cat > app/src/main/java/com/milaunchertv/MainActivity.java <<'EOF'
-          package com.milaunchertv;
-          import android.app.Activity;
-          import android.content.Intent;
-          import android.content.pm.PackageManager;
-          import android.content.pm.ResolveInfo;
-          import
+          cat > app/src/main/java/com/tv/Main.java <<'EOF'
+          package com.tv;
+          import android.app.*;import android.content.*;import android.content.pm.*;
+          import android.graphics.Color;import android.os.*;import android.view.*;
+          import android.widget.*;import java.text.*;import java.util.*;
+          public class Main extends Activity{
+          List<ResolveInfo>apps;TextView reloj;Handler h=new Handler();
+          protected void onCreate(Bundle b){super.onCreate(b);
+          LinearLayout r=new LinearLayout(this);r.setOrientation(1);
+          r.setBackgroundColor(Color.rgb(18,18,28));r.setPadding(48,32,48,32);
+          reloj=new TextView(this);reloj.setTextColor(-1);reloj.setTextSize(42);r.addView(reloj);
+          TextView t=new TextView(this);t.setText("Mis aplicaciones");t.setTextColor(Color.LTGRAY);
+          t.setTextSize(22);t.setPadding(0,8,0,24);r.addView(t);
+          PackageManager pm=getPackageManager();
+          Intent i=new Intent(Intent.ACTION_MAIN);i.addCategory(Intent.CATEGORY_LAUNCHER);
+          apps=pm.queryIntentActivities(i,0);
+          Intent tv=new Intent(Intent.ACTION_MAIN);tv.addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER);
+          for(ResolveInfo x:pm.queryIntentActivities(tv,0)){
+          boolean e=false;for(ResolveInfo y:apps)if(y.activityInfo.packageName.equals(x.activityInfo.packageName))e=true;
+          if(!e)apps.add(x);}
+          apps.removeIf(x->x.activityInfo.packageName.equals(getPackageName()));
+          Collections.sort(apps,(a,c)->a.loadLabel(pm).toString().compareToIgnoreCase(c.loadLabel(pm).toString()));
+          GridView g=new GridView(this);g.setNumColumns(5);g.setHorizontalSpacing(28);g.setVerticalSpacing(28);
+          g.setAdapter(new BaseAdapter(){
+          public int getCount(){return apps.size();}
+          public Object getItem(int p){return apps.get(p);}
+          public long getItemId(int p){return p;}
+          public View getView(int p,View v,ViewGroup q){
+          LinearLayout c=new LinearLayout(Main.this);c.setOrientation(1);c.setGravity(17);
+          c.setPadding(20,20,20,20);c.setBackgroundColor(Color.rgb(38,38,54));c.setFocusable(true);
+          ImageView im=new ImageView(Main.this);im.setImageDrawable(apps.get(p).loadIcon(pm));
+          c.addView(im,new LinearLayout.LayoutParams(110,110));
+          TextView n=new TextView(Main.this);n.setText(apps.get(p).loadLabel(pm));
+          n.setTextColor(-1);n.setTextSize(17);n.setGravity(17);n.setMaxLines(1);c.addView(n);return c;}});
+          g.setOnItemClickListener((p,v,pos,id)->{ResolveInfo x=apps.get(pos);
+          Intent o=new Intent(Intent.ACTION_MAIN);o.setClassName(x.activityInfo.packageName,x.activityInfo.name);
+          o.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);try{startActivity(o);}catch(Exception e){}});
+          r.addView(g);setContentView(r);tick();}
+          void tick(){reloj.setText(new SimpleDateFormat("HH:mm  EEEE d MMMM",new Locale("es")).format(new Date()));
+          h.postDelayed(this::tick,10000);}}
+          EOF
+      - run: gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with: {name: MiLauncherTV-apk, path: 'app/build/outputs/apk/debug/*.apk'}
